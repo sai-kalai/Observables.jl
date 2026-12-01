@@ -11,19 +11,25 @@ struct ObservablePair{S, T} <: AbstractObservable{T}
     g
     links::Tuple{ObserverFunction,ObserverFunction}
 
-    function ObservablePair(first::AbstractObservable{S}, second::AbstractObservable{T}; f = identity, g = identity) where {S, T}
+    function ObservablePair(
+first::AbstractObservable{S},
+second::AbstractObservable{T};
+f = identity,
+g = identity,
+subscribe = on,
+) where {S, T}
 
         # the two observables should trigger each other, but only in one direction
         # as otherwise there will be an infinite loop of updates
         done = Ref(false)
-        link1 = on(first) do val
+        link1 = subscribe(first) do val
             if !done[]
                 done[] = true
                 second[] = f(val)
                 done[] = false
             end
         end
-        link2 = on(second) do val
+        link2 = subscribe(second) do val
             if !done[]
                 done[] = true
                 first[] = g(val)
@@ -35,8 +41,8 @@ struct ObservablePair{S, T} <: AbstractObservable{T}
     end
 end
 
-ObservablePair(first::AbstractObservable; f = identity, g = identity) =
-    ObservablePair(first, Observable{Any}(f(first[])); f = f, g = g)
+ObservablePair(first::AbstractObservable; f = identity, g = identity, subscribe = on) =
+    ObservablePair(first, Observable{Any}(f(first[])); f = f, g = g, subscribe = subscribe)
 
 observe(o::ObservablePair) = o.second
 
